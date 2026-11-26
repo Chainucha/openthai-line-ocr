@@ -69,67 +69,132 @@ The engine's own steps are exported too (`detect`, `recognize`, `readingOrder`, 
 
 ## Speed against the Python engine
 
-The same 24 pages read by iApp's Python `LineOCR.read` and by this package, on the same decoded pixels. Both give
-identical text on all 24 pages, so they are equally accurate; the difference is time.
+The package takes **2.11 times as long as iApp's Python engine** (95 % interval 2.08–2.15), on every one of 24 test
+pages (1.98× to 2.41× per page). Both give identical text on every page in every lap, so they are equally accurate;
+the difference is time. 80 % of the package's time is the neural networks, which run 1.8× slower in WebAssembly
+than in native ONNX Runtime. The image preprocessing is 3.5× slower, but it is a small part of the total.
 
-On this machine the package takes **about 2.2 times as long as Python** (median per page 2.26×, range 1.6–3.3×):
-143 s for all 24 pages against 64 s.
+### Time by layer
 
-| Page | Size | Python s | TS s | TS / Python | Networks s (Py / TS) | Everything else s (Py / TS) | Same text |
-|---|---|---|---|---|---|---|---|
-| damage-blur | 1240x760 | 1.33 | 2.81 | 2.11x | 1.23 / 2.19 | 0.10 / 0.62 | yes |
-| damage-faded | 1240x760 | 1.40 | 3.05 | 2.18x | 1.26 / 2.46 | 0.14 / 0.59 | yes |
-| damage-jpeg10 | 1240x760 | 1.27 | 3.06 | 2.41x | 1.14 / 2.46 | 0.13 / 0.60 | yes |
-| damage-lowres | 413x253 | 1.43 | 2.86 | 2.00x | 1.32 / 2.38 | 0.11 / 0.47 | yes |
-| damage-original | 1240x760 | 1.30 | 3.09 | 2.39x | 1.17 / 2.53 | 0.13 / 0.56 | yes |
-| damage-photo | 1240x760 | 1.33 | 3.01 | 2.26x | 1.20 / 2.47 | 0.13 / 0.54 | yes |
-| damage-rot180 (upside down) | 1240x760 | 3.45 | 7.84 | 2.27x | 3.19 / 6.63 | 0.26 / 1.22 | yes |
-| damage-rot90 (sideways) | 760x1240 | 3.02 | 7.47 | 2.47x | 2.76 / 6.20 | 0.26 / 1.27 | yes |
-| damage-skew5 (tilted 5°) | 1240x760 | 2.20 | 7.26 | 3.29x | 1.96 / 4.59 | 0.25 / 2.67 | yes |
-| synthetic form | 1240x1329 | 2.07 | 5.05 | 2.44x | 1.88 / 4.09 | 0.20 / 0.96 | yes |
-| synthetic ID card | 1012x638 | 1.75 | 3.25 | 1.86x | 1.63 / 2.73 | 0.12 / 0.52 | yes |
-| synthetic invoice (Thai) | 1240x1325 | 2.81 | 5.11 | 1.82x | 2.51 / 4.21 | 0.30 / 0.90 | yes |
-| synthetic invoice (English) | 1240x1313 | 2.92 | 5.42 | 1.85x | 2.65 / 4.59 | 0.28 / 0.82 | yes |
-| synthetic receipt | 576x656 | 1.56 | 2.91 | 1.87x | 1.40 / 2.28 | 0.16 / 0.63 | yes |
-| 10 real documents (median) | 1086-1700 wide | 3.50 | 8.46 | 2.41x | 3.14 / 6.70 | 0.37 / 1.75 | yes |
+| Layer | What it covers | Python s | TS s | TS / Python | Share (Py / TS) |
+|---|---|---|---|---|---|
+| Networks (the engine) | ONNX Runtime running det.onnx, rec.onnx, rec2.onnx | 49.9 | 92.2 | 1.8× | 90.4 % / 79.0 % |
+| Preprocessing | pixels made ready for the networks: colour conversion, padding, scaling and normalising for the detector; line crops (perspective warp), turns, grey + flatten, scaling and batching for the recognizer; deskew | 4.1 | 14.3 | 3.5× | 7.5 % / 12.2 % |
+| Postprocessing | network output made into results: box extraction (threshold, contours, rectangles, offset, box score) and CTC decoding | 0.5 | 6.3 | 13× | 0.9 % / 5.4 % |
+| Page logic | orientation and deskew decisions, line splitting, reading order, marks, the filter, words, text clean-up | 0.7 | 0.3 | 0.4× | 1.2 % / 0.3 % |
+| Runtime | garbage collection and glue outside the engine | 0.0 | 3.7 | – | 0 % / 3.1 % |
+| **Total** (24 pages) | | **55.2** | **116.7** | **2.1×** | |
 
-Each time is the median of 5 reads of the page, from handing over the pixels to the finished result; decoding the
-image and loading the models are not counted. "Networks" is the time inside ONNX Runtime (detector and both
-recognizers), "everything else" the rest of the page logic.
+Why each layer differs:
 
-Where the gap comes from, measured:
+- **Networks:** the same models on the same inputs. Python runs ONNX Runtime's native CPU build (AVX2); the package
+  runs onnxruntime-web, the WebAssembly build a browser uses (128-bit SIMD only).
+- **Preprocessing and postprocessing:** Python calls OpenCV and pyclipper, vectorised C++. The package does the same
+  steps in plain TypeScript, one pixel or one point at a time, to match OpenCV bit for bit. The cubic warps behind
+  every line crop are the largest part.
+- **Page logic:** the package is faster here. These are loops over boxes and characters, which JavaScript's JIT
+  runs faster than CPython.
 
-- **The networks: 115 s against 58 s, 2.0×.** This is 80 % of the package's time. Python runs ONNX Runtime's native
-  CPU build; the package runs onnxruntime-web, the WebAssembly build a browser uses, which has 128-bit SIMD only.
-  The networks and their inputs are the same.
-- **Everything else: 28 s against 6 s, 4.5×.** The image steps here are plain TypeScript, one pixel at a time
-  (cubic warps for every line crop, contour tracing), where Python calls OpenCV's vectorised C++. Profiled on the
-  tilted page: the cubic warps take about 0.4 s per read and contour post-processing about 0.2 s.
-- **Rotated and tilted pages cost more in both:** the page is detected again after it is turned or straightened, and
-  an upside-down page is read twice.
+### Per page
 
-How the numbers behave:
+Medians of the clean reads (see validation) over 10 laps. The interval is a 95 % bootstrap interval over the laps.
 
-- **Busy CPU against a short burst.** This laptop CPU runs faster for its first 2 seconds or so of load, then drops.
-  The benchmark keeps it busy, so both sides are measured in the slower state. The detector alone takes 0.22 s
-  (Python) and 0.37 s (package) at first, then about 0.45 s and 1.1 s once the CPU has slowed; WebAssembly loses more.
-  A single page read in an otherwise idle browser therefore takes less than this table says: 0.8–3.8 s for these
-  pages in Chrome.
-- **Noise.** Over the 5 reads of a page, the slowest and fastest differ by a median of 9 % (Python) and 11 %
-  (package), and by up to 80 % and 48 %. Read single pages as ±10 %, and the worst rows as rougher: the tilted page
-  took 2.9 s, not 7.3 s, when measured again on its own.
+| Page | Python s | TS s | TS / Python (95 % CI) | Spread over laps, CV % (Py / TS) |
+|---|---|---|---|---|
+| damage-blur | 1.13 | 2.42 | 2.13× (2.02–2.24) | 5.0 / 3.6 |
+| damage-faded | 1.17 | 2.44 | 2.09× (2.03–2.17) | 3.0 / 2.9 |
+| damage-jpeg10 | 1.13 | 2.40 | 2.12× (1.97–2.20) | 3.6 / 3.7 |
+| damage-lowres | 1.10 | 2.24 | 2.03× (1.96–2.09) | 4.6 / 1.8 |
+| damage-original | 1.16 | 2.43 | 2.10× (2.00–2.22) | 3.8 / 4.5 |
+| damage-photo | 1.13 | 2.42 | 2.14× (1.98–2.21) | 1.8 / 5.6 |
+| damage-rot180 (upside down) | 2.97 | 6.03 | 2.03× (1.97–2.09) | 2.6 / 2.3 |
+| damage-rot90 (sideways) | 2.59 | 5.38 | 2.08× (2.00–2.17) | 3.4 / 2.1 |
+| damage-skew5 (tilted 5°) | 1.95 | 4.70 | 2.41× (2.29–2.50) | 4.5 / 2.0 |
+| synthetic form | 1.92 | 3.98 | 2.07× (1.99–2.15) | 4.9 / 2.2 |
+| synthetic ID card | 1.49 | 2.95 | 1.98× (1.88–2.05) | 3.2 / 2.9 |
+| synthetic invoice (Thai) | 2.30 | 4.83 | 2.10× (2.00–2.13) | 3.2 / 1.8 |
+| synthetic invoice (English) | 2.48 | 5.10 | 2.06× (1.98–2.12) | 3.5 / 2.2 |
+| synthetic receipt | 1.36 | 2.80 | 2.05× (2.02–2.15) | 3.0 / 2.6 |
+| 10 real documents (median) | 3.21 | 6.96 | 2.14× (2.03–2.24 over the 10) | 2.4 / 12.7 |
 
-Setup: Intel Core i7-12700H laptop (6 performance and 8 efficiency cores), 16 GB, Windows 11, on mains power, Balanced
-power plan. One thread on each side: Python with `LineOCR(threads=1)` (onnxruntime 1.32.0, opencv-python-headless
-5.1.0, numpy 2.5), the package in Node 24.22 with onnxruntime-web 1.31.1 and `numThreads = 1`, as in a browser page
-without cross-origin isolation. Two warm-up reads before timing. Measured 2026-11-26.
+The tilted page costs the package most (2.41×): deskew rotates the whole page with a cubic warp in TypeScript, and
+the page is detected again. Rotated pages are slower in both engines because the page is detected (and, upside down,
+read) again after it is turned.
 
-To run it yourself, add a run count to the parity commands below:
+### Method
+
+Both engines do the same job on the same machine under the same conditions, and the data is checked before any
+number is reported.
+
+- **Same input.** `scripts/reference.py` decodes each page once with `cv2.imread` and writes the pixels; the package
+  reads those exact pixels. Decoding and model loading are not timed: each read runs from handing over the pixels to
+  the finished result.
+- **Same resources.** One thread each: Python with `LineOCR(threads=1)` (onnxruntime 1.32.0, opencv-python-headless
+  5.1.0, numpy 2.5), the package in Node 24.22 with onnxruntime-web 1.31.1 and `numThreads = 1`, as in a browser
+  page without cross-origin isolation.
+- **Laps.** `scripts/bench_laps.py` runs 10 laps. Each lap reads all 24 pages with each engine, each engine in a fresh
+  process. The engine that goes first alternates (ABBA), so slow drift favours neither, and the page order rotates by
+  one each lap, so no page is always first.
+- **Same CPU state.** A laptop CPU runs faster for its first few seconds under load, then clocks down (here to about
+  75 % of its 1.8 GHz base). Each engine therefore reads pages untimed for 20 s before its timed reads, so both are
+  timed in the sustained state. `typeperf` logs the CPU's effective clock (`% Processor Performance`) and total load
+  once a second, and every read is matched to the samples taken during it.
+- **Robust statistics.** Per page, the median over laps; per engine, the sum of page medians; overall, the geometric
+  mean of the per-page ratios, with a 95 % bootstrap interval (laps resampled within each page, then pages resampled).
+- **Layers.** `scripts/bench_layers.py` runs one more lap per engine under a sampling profiler: py-spy for Python
+  (250 samples a second), V8's profiler for the package (every 1 ms), both started after the warm-up. Each sample goes
+  to the first layer found walking its stack outwards from the innermost frame, using the same function boundaries on
+  both sides (listed in the script). For Python, time inside OpenCV, NumPy or ONNX Runtime counts for the Python line
+  that called it. The profiled lap gives each layer's **share**; the seconds above are that share times the
+  benchmark's total.
+
+### Validation
+
+`scripts/bench_report.py` checks the data before it reports a number:
+
+| Check | Result |
+|---|---|
+| Complete: 2 engines × 24 pages × 10 laps | 480 of 480 reads |
+| Correct: each page's output (SHA-1) the same in every lap | 24 of 24 pages, both engines |
+| Correct: the same output on both engines | 24 of 24 pages |
+| Same CPU clock for both engines | median 75 % of base for both (0.9 % apart, limit 5 %) |
+| No outside load | **89 of 480 reads set aside**: something else loaded the machine during Python laps 7–9 and the package's lap 10 (whole-machine CPU above 15 %, where one busy thread of 20 is 5 %) |
+| Outliers (robust z-score above 3.5) | 39 reads; 31 of them under that outside load, 8 not (1.7 %, limit 2 %) |
+| Stable over laps | CV median 3.3 % (Python) and 2.7 % (package) |
+| Odd laps against even laps | ratio 2.10× and 2.13×, 1.2 % apart (limit 5 %) |
+| No drift with lap number or position in the lap | Spearman ρ within ±0.10, not significant |
+| Layer attribution: profiler's network share against the timers | Python 90.4 % against 90.2 %; package 79.0 % against 80.1 % |
+
+The checks after the outside-load one use the 391 clean reads. Over all 480 reads the result is 2.10×, so the
+set-aside reads do not change the conclusion.
+
+### What to keep in mind
+
+- **The machine.** Intel Core i7-12700H laptop (6 performance and 8 efficiency cores), 16 GB, Windows 11, on mains
+  power, Balanced power plan, measured 2026-11-26. Other machines will differ, the ratio less than the seconds.
+- **Short bursts are faster.** One page read on an idle CPU finishes before the clock drops: the detector alone takes
+  0.22 s (Python) and 0.37 s (package) at first, then about 0.45 s and 1.1 s. A single page in an idle browser tab
+  therefore reads faster than this table says: 0.8–3.8 s for these pages in Chrome. The WebAssembly side loses more
+  when the clock drops.
+- **The profiler speeds the package up.** With V8's profiler sampling every 1 ms, the package's lap took 72 s
+  instead of 117 s (sampling every 50 ms gives no speed-up). The 1 ms timer appears to keep Windows from clocking the
+  CPU down; the exact mechanism was not confirmed. The shares do not move (networks 79.6 % profiled, 80.1 % not),
+  which is why the layer seconds come from the shares and not from the profiled lap's times. py-spy slows Python by
+  about 8 % and does not move its shares either.
+
+### Run it
 
 ```bash
-python scripts/reference.py models/openthai-text <image folder> <output folder> 5
-npm run parity -- <output folder> models/openthai-text --runs=5
+pip install numpy "opencv-python-headless==5.1.*" pyclipper onnxruntime huggingface_hub py-spy
+python scripts/bench_laps.py models/openthai-text <image folder> <out> --laps 10   # about 40 minutes for 24 pages
+python scripts/bench_report.py <out>                                               # validation, then <out>/report.md
+python scripts/bench_layers.py models/openthai-text <image folder> <out>           # layer shares, <out>/layers/
 ```
+
+`--python` names the interpreter that has those packages. On Windows, py-spy needs the interpreter itself, not a
+launcher such as `uv run` or a uv venv's `python.exe`: pass the venv's base interpreter with `--python` and its
+`site-packages` with `--pythonpath`. The clock log needs Windows (`typeperf`); elsewhere the clock checks are skipped.
+Keep `<out>` out of git when the pages are real documents.
 
 ## Develop
 
