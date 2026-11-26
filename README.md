@@ -257,3 +257,8 @@ npm run parity -- <output folder> models/openthai-text
 
 It reports per page whether the text is identical, the CER between the two texts, the worst box offset in pixels,
 and both times. Keep the output folder out of git when the images are real documents.
+
+## License
+
+Apache License 2.0 (`LICENSE`). The package ports Apache-2.0 code from iApp Technology and OpenCV, and Clipper's
+round offset under the Boost Software License 1.0 (`LICENSE-BOOST`). `NOTICE` lists each source.

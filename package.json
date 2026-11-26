@@ -9,7 +9,8 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "NOTICE"],
+  "license": "Apache-2.0",
+  "files": ["dist", "NOTICE", "LICENSE-BOOST"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepare": "tsc -p tsconfig.build.json",
