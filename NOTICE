@@ -1,0 +1,11 @@
+openthai-line-ocr
+
+This package is a TypeScript port of work by others:
+
+- runtime/line_engine.py and runtime/thai_norm.py from OpenThai2.1-OCR-Text-20261118 by iApp Technology
+  (https://huggingface.co/iapp/OpenThai2.1-OCR-Text-20261118, commit c765cb8), Apache License 2.0.
+  The model itself includes or is derived from PP-OCRv6_tiny_det, PP-OCRv6_tiny_rec and th_PP-OCRv5_mobile_rec,
+  Copyright (c) PaddlePaddle Authors, Apache License 2.0. This package does not include the model files.
+- Image and geometry routines of OpenCV 5.1 (resize, warpPerspective, warpAffine, cvtColor, findContours,
+  convexHull, minAreaRect, boxPoints, contourArea, arcLength), https://opencv.org, Apache License 2.0.
+- The round offset of Clipper 6.4.2 by Angus Johnson as wrapped by pyclipper, Boost Software License 1.0.

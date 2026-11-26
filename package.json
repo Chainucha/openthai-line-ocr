@@ -1,0 +1,36 @@
+{
+  "name": "openthai-line-ocr",
+  "version": "0.1.0",
+  "description": "OpenThai2.1-OCR-Text's line OCR (iApp's LineOCR.read) in TypeScript, with OpenCV-exact image steps. Runs in the browser, a Web Worker or Node.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "NOTICE"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "parity": "tsx scripts/parity.ts"
+  },
+  "peerDependencies": {
+    "onnxruntime-web": ">=1.20"
+  },
+  "peerDependenciesMeta": {
+    "onnxruntime-web": { "optional": true }
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.6",
+    "onnxruntime-web": "1.31.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
