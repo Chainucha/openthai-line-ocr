@@ -76,14 +76,27 @@ than in native ONNX Runtime. The image preprocessing is 3.5× slower, but it is 
 
 ### Time by layer
 
-| Layer | What it covers | Python s | TS s | TS / Python | Share (Py / TS) |
-|---|---|---|---|---|---|
-| Networks (the engine) | ONNX Runtime running det.onnx, rec.onnx, rec2.onnx | 49.9 | 92.2 | 1.8× | 90.4 % / 79.0 % |
-| Preprocessing | pixels made ready for the networks: colour conversion, padding, scaling and normalising for the detector; line crops (perspective warp), turns, grey + flatten, scaling and batching for the recognizer; deskew | 4.1 | 14.3 | 3.5× | 7.5 % / 12.2 % |
-| Postprocessing | network output made into results: box extraction (threshold, contours, rectangles, offset, box score) and CTC decoding | 0.5 | 6.3 | 13× | 0.9 % / 5.4 % |
-| Page logic | orientation and deskew decisions, line splitting, reading order, marks, the filter, words, text clean-up | 0.7 | 0.3 | 0.4× | 1.2 % / 0.3 % |
-| Runtime | garbage collection and glue outside the engine | 0.0 | 3.7 | – | 0 % / 3.1 % |
-| **Total** (24 pages) | | **55.2** | **116.7** | **2.1×** | |
+Seconds for all 24 pages:
+
+| Layer | Python | TS | TS ÷ Python | Python share | TS share |
+|---|--:|--:|--:|--:|--:|
+| Networks | 49.9 s | 92.2 s | 1.8× | 90.4 % | 79.0 % |
+| Preprocessing | 4.1 s | 14.3 s | 3.5× | 7.5 % | 12.2 % |
+| Postprocessing | 0.5 s | 6.3 s | 13× | 0.9 % | 5.4 % |
+| Page logic | 0.7 s | 0.3 s | 0.4× | 1.2 % | 0.3 % |
+| Runtime | 0.0 s | 3.7 s | – | 0 % | 3.1 % |
+| **Total** | **55.2 s** | **116.7 s** | **2.1×** | 100 % | 100 % |
+
+What each layer covers:
+
+- **Networks** (the engine): ONNX Runtime running det.onnx, rec.onnx and rec2.onnx.
+- **Preprocessing**: pixels made ready for the networks. Colour conversion, padding, scaling and normalising for the
+  detector; line crops (perspective warp), turns, grey + flatten, scaling and batching for the recognizer; deskew.
+- **Postprocessing**: network output made into results. Box extraction (threshold, contours, rectangles, offset,
+  box score) and CTC decoding.
+- **Page logic**: orientation and deskew decisions, line splitting, reading order, marks, the filter, words, text
+  clean-up.
+- **Runtime**: garbage collection and glue outside the engine.
 
 Why each layer differs:
 
@@ -99,23 +112,29 @@ Why each layer differs:
 
 Medians of the clean reads (see validation) over 10 laps. The interval is a 95 % bootstrap interval over the laps.
 
-| Page | Python s | TS s | TS / Python (95 % CI) | Spread over laps, CV % (Py / TS) |
-|---|---|---|---|---|
-| damage-blur | 1.13 | 2.42 | 2.13× (2.02–2.24) | 5.0 / 3.6 |
-| damage-faded | 1.17 | 2.44 | 2.09× (2.03–2.17) | 3.0 / 2.9 |
-| damage-jpeg10 | 1.13 | 2.40 | 2.12× (1.97–2.20) | 3.6 / 3.7 |
-| damage-lowres | 1.10 | 2.24 | 2.03× (1.96–2.09) | 4.6 / 1.8 |
-| damage-original | 1.16 | 2.43 | 2.10× (2.00–2.22) | 3.8 / 4.5 |
-| damage-photo | 1.13 | 2.42 | 2.14× (1.98–2.21) | 1.8 / 5.6 |
-| damage-rot180 (upside down) | 2.97 | 6.03 | 2.03× (1.97–2.09) | 2.6 / 2.3 |
-| damage-rot90 (sideways) | 2.59 | 5.38 | 2.08× (2.00–2.17) | 3.4 / 2.1 |
-| damage-skew5 (tilted 5°) | 1.95 | 4.70 | 2.41× (2.29–2.50) | 4.5 / 2.0 |
-| synthetic form | 1.92 | 3.98 | 2.07× (1.99–2.15) | 4.9 / 2.2 |
-| synthetic ID card | 1.49 | 2.95 | 1.98× (1.88–2.05) | 3.2 / 2.9 |
-| synthetic invoice (Thai) | 2.30 | 4.83 | 2.10× (2.00–2.13) | 3.2 / 1.8 |
-| synthetic invoice (English) | 2.48 | 5.10 | 2.06× (1.98–2.12) | 3.5 / 2.2 |
-| synthetic receipt | 1.36 | 2.80 | 2.05× (2.02–2.15) | 3.0 / 2.6 |
-| 10 real documents (median) | 3.21 | 6.96 | 2.14× (2.03–2.24 over the 10) | 2.4 / 12.7 |
+| Page | Python | TS | TS ÷ Python | 95 % CI |
+|---|--:|--:|--:|--:|
+| damage-blur | 1.13 s | 2.42 s | 2.13× | 2.02–2.24 |
+| damage-faded | 1.17 s | 2.44 s | 2.09× | 2.03–2.17 |
+| damage-jpeg10 | 1.13 s | 2.40 s | 2.12× | 1.97–2.20 |
+| damage-lowres | 1.10 s | 2.24 s | 2.03× | 1.96–2.09 |
+| damage-original | 1.16 s | 2.43 s | 2.10× | 2.00–2.22 |
+| damage-photo | 1.13 s | 2.42 s | 2.14× | 1.98–2.21 |
+| damage-rot180 (upside down) | 2.97 s | 6.03 s | 2.03× | 1.97–2.09 |
+| damage-rot90 (sideways) | 2.59 s | 5.38 s | 2.08× | 2.00–2.17 |
+| damage-skew5 (tilted 5°) | 1.95 s | 4.70 s | 2.41× | 2.29–2.50 |
+| synthetic form | 1.92 s | 3.98 s | 2.07× | 1.99–2.15 |
+| synthetic ID card | 1.49 s | 2.95 s | 1.98× | 1.88–2.05 |
+| synthetic invoice (Thai) | 2.30 s | 4.83 s | 2.10× | 2.00–2.13 |
+| synthetic invoice (English) | 2.48 s | 5.10 s | 2.06× | 1.98–2.12 |
+| synthetic receipt | 1.36 s | 2.80 s | 2.05× | 2.02–2.15 |
+| 10 real documents (median) | 3.21 s | 6.96 s | 2.14× | 2.03–2.24 ¹ |
+
+¹ For the real documents, the range of the 10 pages' ratios.
+
+The spread over laps (coefficient of variation) is 1.8–5.0 % for Python and 1.8–5.6 % for the package on these
+pages; on the real documents the package's median is higher (12.7 %) because their reads were the ones most often
+under outside load (see validation).
 
 The tilted page costs the package most (2.41×): deskew rotates the whole page with a cubic warp in TypeScript, and
 the page is detected again. Rotated pages are slower in both engines because the page is detected (and, upside down,
@@ -152,21 +171,37 @@ number is reported.
 
 `scripts/bench_report.py` checks the data before it reports a number:
 
-| Check | Result |
-|---|---|
-| Complete: 2 engines × 24 pages × 10 laps | 480 of 480 reads |
-| Correct: each page's output (SHA-1) the same in every lap | 24 of 24 pages, both engines |
-| Correct: the same output on both engines | 24 of 24 pages |
-| Same CPU clock for both engines | median 75 % of base for both (0.9 % apart, limit 5 %) |
-| No outside load | **89 of 480 reads set aside**: something else loaded the machine during Python laps 7–9 and the package's lap 10 (whole-machine CPU above 15 %, where one busy thread of 20 is 5 %) |
-| Outliers (robust z-score above 3.5) | 39 reads; 31 of them under that outside load, 8 not (1.7 %, limit 2 %) |
-| Stable over laps | CV median 3.3 % (Python) and 2.7 % (package) |
-| Odd laps against even laps | ratio 2.10× and 2.13×, 1.2 % apart (limit 5 %) |
-| No drift with lap number or position in the lap | Spearman ρ within ±0.10, not significant |
-| Layer attribution: profiler's network share against the timers | Python 90.4 % against 90.2 %; package 79.0 % against 80.1 % |
+| # | Check | Result | Pass? |
+|---|---|---|---|
+| 1 | Every read present | 480 of 480 | ✅ |
+| 2 | Same output in every lap | 24 of 24 pages | ✅ |
+| 3 | Same output on both engines | 24 of 24 pages | ✅ |
+| 4 | Same CPU clock for both engines | 75 % and 75 % | ✅ |
+| 5 | No outside load | 89 reads set aside | ⚠️ ² |
+| 6 | Outliers not explained by load | 8 of 480 (1.7 %) | ✅ |
+| 7 | Stable over laps (median CV) | 3.3 % and 2.7 % | ✅ |
+| 8 | Odd laps agree with even laps | 2.10× and 2.13× | ✅ |
+| 9 | No drift over laps or within a lap | \|ρ\| ≤ 0.10 | ✅ |
+| 10 | Layer split matches the timers | 90.4 / 90.2 %, 79.0 / 80.1 % | ✅ |
 
-The checks after the outside-load one use the 391 clean reads. Over all 480 reads the result is 2.10×, so the
-set-aside reads do not change the conclusion.
+How each check is made:
+
+- **1:** 2 engines × 24 pages × 10 laps.
+- **2, 3:** the SHA-1 of each read's text.
+- **4:** median effective clock during each engine's reads (`% Processor Performance`), at most 5 % apart.
+- **5:** a read counts as loaded when the whole machine was above 15 % CPU during it (one busy thread of 20 is 5 %).
+- **6:** robust z-score (median and MAD) above 3.5, per engine and page. 39 reads were flagged; 31 of them were
+  under outside load. The limit is 2 % of reads.
+- **7:** coefficient of variation of each page's reads, Python then package; limit 10 %.
+- **8:** the overall ratio from odd laps and from even laps, at most 5 % apart.
+- **9:** Spearman's ρ between time and lap number, and between time and position in the lap, with a permutation
+  test; a warning needs |ρ| ≥ 0.2 and p < 0.01.
+- **10:** the profiler's network share against the network time measured with timers: Python 90.4 % against
+  90.2 %, package 79.0 % against 80.1 %.
+
+² Something else loaded the machine during Python laps 7–9 and the package's lap 10. Those 89 reads are set aside,
+and checks 6–10 and all results use the 391 clean reads. Over all 480 reads the result is 2.10× instead of 2.11×,
+so the set-aside reads do not change the conclusion.
 
 ### What to keep in mind
 
