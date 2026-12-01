@@ -35,8 +35,17 @@ export type PageResult = {
   textAngle: number;
   /** Clockwise quarter turns, in degrees, that made the page upright: 0, 90, 180 or 270. */
   rotation: 0 | 90 | 180 | 270;
+  /**
+   * The map from the page as given to the upright image the lines were read on (the turns and any deskew), as a 3x3
+   * matrix for applyMat. The identity when the page was read as given. Its inverse maps back.
+   */
+  toUpright: Mat3;
   timing: PageTiming;
 };
+/** `keepImage`: also return the upright image, for steps that work on the page after the OCR (tables, layout). */
+export type ReadOptions = { keepImage?: boolean };
+/** The upright image the lines were read on: BGR, 3 channels, the page's pixels after `toUpright`. */
+export type WithUpright = { upright: Raster };
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const round = (pts: Point[]): Point[] => pts.map(([x, y]) => [round1(x), round1(y)]);
@@ -77,8 +86,15 @@ async function readLines(img: Raster, boxes: Quad[], models: Models): Promise<Pa
 /** An RGBA image, 4 bytes per pixel row by row: what a canvas's getImageData returns. */
 export type RgbaImage = { data: Uint8ClampedArray | Uint8Array; width: number; height: number };
 
-/** Reads one page (LineOCR.read) with models from loadModels, or any `Models` whose `run` serves the networks. */
-export async function readPage(image: RgbaImage, models: Models): Promise<PageResult> {
+/**
+ * Reads one page (LineOCR.read) with models from loadModels, or any `Models` whose `run` serves the networks. Boxes
+ * are in the page's own coordinates; with `keepImage` the upright image comes back too, and `toUpright` maps the
+ * boxes onto it.
+ */
+export async function readPage(image: RgbaImage, models: Models): Promise<PageResult>;
+export async function readPage(image: RgbaImage, models: Models, options: ReadOptions & { keepImage: true }): Promise<PageResult & WithUpright>;
+export async function readPage(image: RgbaImage, models: Models, options?: ReadOptions): Promise<PageResult>;
+export async function readPage(image: RgbaImage, models: Models, options: ReadOptions = {}): Promise<PageResult & Partial<WithUpright>> {
   const { width, height } = image, { run } = models;
   const t0 = performance.now();
   let img = rgbaToBgr(image.data, width, height);
@@ -149,5 +165,8 @@ export async function readPage(image: RgbaImage, models: Models): Promise<PageRe
   const straightened = Math.abs(skew) >= oc.deskewAbove ? skew : 0;
   const text = joinRows(rowTexts, rowGeom, hmed);
   const timing = { prepare: t1 - t0, detect: t2 - t1, read: t3 - t2, assemble: performance.now() - t3 };
-  return { text, lines, dropped, textAngle: Math.round((page.angle + straightened) * 100) / 100, rotation, timing };
+  const result: PageResult = {
+    text, lines, dropped, textAngle: Math.round((page.angle + straightened) * 100) / 100, rotation, toUpright: tf, timing,
+  };
+  return options.keepImage ? { ...result, upright: img } : result;
 }

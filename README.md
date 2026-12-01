@@ -39,7 +39,13 @@ page.text; // the page's text, one row per line
 page.lines; // { text, confidence, row, box, words }[], boxes in the image's own pixels
 page.dropped; // lines the filter dropped, each with its reason
 page.rotation; // 0, 90, 180 or 270: how far the page was turned to read it
+page.toUpright; // 3x3 matrix from the image's pixels to the upright image the lines were read on
 ```
+
+To work on the page after the OCR (tables, layout), ask for the upright image too:
+`readPage(image, models, { keepImage: true })` adds `upright`, a BGR `Raster` that has been turned and deskewed the
+way the OCR read it. `applyMat(page.toUpright, box)` moves a line or word box onto it. The image is left out by
+default, because a page held in memory costs width × height × 3 bytes.
 
 `readPage` takes any `{ data, width, height }` with 4 bytes (RGBA) per pixel, so `ImageData` works as it is. In
 Node, decode the image with any library that gives RGBA pixels, and pass `onnxruntime-web` or `onnxruntime-node`.
