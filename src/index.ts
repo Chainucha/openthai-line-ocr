@@ -1,7 +1,9 @@
 // openthai-line-ocr: OpenThai2.1-OCR-Text's LineOCR in TypeScript, and the OpenCV image steps it runs on.
 
 // The engine.
-export { type DroppedLine, type PageLine, type PageResult, type PageTiming, type RgbaImage, readPage } from "./ocr.js";
+export {
+  type DroppedLine, type PageLine, type PageResult, type PageTiming, type ReadOptions, type RgbaImage, type WithUpright, readPage,
+} from "./ocr.js";
 export { MODEL_URL, type ModelFiles, type OrtModule, fetchModelFiles, loadModels } from "./models.js";
 export type { Char, ModelName, Models, Reading, RunModel } from "./types.js";
 export type { Word } from "./words.js";
