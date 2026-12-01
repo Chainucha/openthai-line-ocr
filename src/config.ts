@@ -35,8 +35,12 @@ export const CFG = {
   ori: {
     enabled: true, // DEFAULTS
     sample: 8, // DEFAULTS
-    flipBelow: 0.8, // DEFAULTS
-    flipMargin: 0.15, // DEFAULTS
+    // Ours, not iApp's (DEFAULTS 0.8 and 0.15). On 32 document pages, upright pages read at a median confidence of
+    // 0.964-0.996 and the same pages upside down at 0.614-0.839, so 0.8 skipped the check on 12 of 32 upside-down
+    // pages. Reading the widest lines turned back gained 0.084-0.358 on upside-down pages and lost at least 0.106
+    // on upright ones, so 0.15 missed 7. Clean upright pages still skip the check.
+    flipBelow: 0.9,
+    flipMargin: 0.05,
     deskewAbove: 2.5, // DEFAULTS
   },
   marks: {
