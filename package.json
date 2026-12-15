@@ -2,6 +2,24 @@
   "name": "openthai-line-ocr",
   "version": "0.1.0",
   "description": "OpenThai2.1-OCR-Text's line OCR (iApp's LineOCR.read) in TypeScript, with OpenCV-exact image steps. Runs in the browser, a Web Worker or Node.",
+  "keywords": [
+    "thai",
+    "ocr",
+    "onnxruntime-web",
+    "opencv",
+    "browser",
+    "wasm",
+    "web-worker"
+  ],
+  "author": "Chainucha",
+  "homepage": "https://github.com/Chainucha/openthai-line-ocr#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Chainucha/openthai-line-ocr.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Chainucha/openthai-line-ocr/issues"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -10,7 +28,12 @@
     }
   },
   "license": "Apache-2.0",
-  "files": ["dist", "NOTICE", "LICENSE-BOOST"],
+  "files": [
+    "dist",
+    "NOTICE",
+    "LICENSE-BOOST",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepare": "tsc -p tsconfig.build.json",
@@ -22,7 +45,9 @@
     "onnxruntime-web": ">=1.20"
   },
   "peerDependenciesMeta": {
-    "onnxruntime-web": { "optional": true }
+    "onnxruntime-web": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^22.20.6",
