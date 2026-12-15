@@ -1,0 +1,16 @@
+name: Feature request
+description: A layout, option or use this package does not cover yet
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need
+      description: The document or use case, and what the package should do for it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do now
+      description: Workarounds or other tools you use today.

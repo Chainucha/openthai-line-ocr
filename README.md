@@ -23,7 +23,7 @@ Not ported: the Python engine's process pool, its VLM fallback (`HybridEngine`),
 ## Use
 
 ```bash
-npm install github:Chainucha/openthai-line-ocr onnxruntime-web
+npm install openthai-line-ocr onnxruntime-web
 ```
 
 ```ts

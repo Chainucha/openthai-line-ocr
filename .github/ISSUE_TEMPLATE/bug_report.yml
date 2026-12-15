@@ -1,0 +1,33 @@
+name: Bug report
+description: A page that reads differently from iApp's Python engine, or an error
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach real documents with personal data. Use a synthetic or redacted page, or describe the layout.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: page
+    attributes:
+      label: Page
+      description: A synthetic or redacted page image, or a description of its layout.
+  - type: textarea
+    id: runtime
+    attributes:
+      label: Runtime
+      description: Browser and version, or Node version; onnxruntime-web or onnxruntime-node and its version; execution provider (wasm, webgpu).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: openthai-line-ocr version
+    validations:
+      required: true
